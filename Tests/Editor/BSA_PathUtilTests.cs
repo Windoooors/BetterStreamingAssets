@@ -148,4 +148,36 @@ public class PathUtilTests
         PathUtil.TryParseAndroidStreamingAssetPath(path, out string result);
         Assert.AreEqual(expected, result);
     }
+
+    [TestCase("jar:file://rawfile/Data/StreamingAssets", true, "Data/StreamingAssets", null)]
+    [TestCase("jar:file://rawfile/Data/StreamingAssets/", true, "Data/StreamingAssets", null)]
+    [TestCase("jar:file://rawfile", true, "", null)]
+    [TestCase("resource://rawfile/Data/StreamingAssets", true, "Data/StreamingAssets", null)]
+    [TestCase("rawfile/Data/StreamingAssets", true, "Data/StreamingAssets", null)]
+    [TestCase("jar:file:///data/storage/el1/bundle/entry.hap!/resources/rawfile/Data/StreamingAssets", true, "Data/StreamingAssets", "/data/storage/el1/bundle/entry.hap")]
+    [TestCase("jar:file:///tmp/test.hap!/rawfile/Data/StreamingAssets", true, "Data/StreamingAssets", "/tmp/test.hap")]
+    [TestCase("jar:file:///data/app/com.example.app-1/base.apk!/assets", false, null, null)]
+    [TestCase("/var/containers/Bundle/Application/1234/App.app/Data/Raw", false, null, null)]
+    [TestCase("", false, null, null)]
+    [TestCase(null, false, null, null)]
+    public void TestTryParseOpenHarmonyStreamingAssetPath(string path, bool expectedSuccess, string expectedSubDir, string expectedArchive)
+    {
+        bool ok = PathUtil.TryParseOpenHarmonyStreamingAssetPath(path, out string subDir, out string archivePath);
+        Assert.AreEqual(expectedSuccess, ok);
+        Assert.AreEqual(expectedSubDir, subDir);
+        Assert.AreEqual(expectedArchive, archivePath);
+    }
+
+    [TestCase("/data/storage/el2/base/haps/entry/files", true, "entry")]
+    [TestCase("/data/storage/el1/base/haps/phone_default/files", true, "phone_default")]
+    [TestCase("/data/storage/el2/base/haps/tuanjieLib", true, "tuanjieLib")]
+    [TestCase("/Users/test/Library/Application Support/DefaultCompany/Game", false, null)]
+    [TestCase("", false, null)]
+    [TestCase(null, false, null)]
+    public void TestTryExtractOpenHarmonyModuleName(string persistentPath, bool expectedSuccess, string expectedModule)
+    {
+        bool ok = PathUtil.TryExtractOpenHarmonyModuleName(persistentPath, out string moduleName);
+        Assert.AreEqual(expectedSuccess, ok);
+        Assert.AreEqual(expectedModule, moduleName);
+    }
 }

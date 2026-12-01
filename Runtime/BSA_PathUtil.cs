@@ -175,5 +175,54 @@ namespace Better.StreamingAssets
             apkPath = null;
             return false;
         }
+
+        public static bool TryParseOpenHarmonyStreamingAssetPath(string path, out string rawfileSubDir, out string archivePath)
+        {
+            rawfileSubDir = null;
+            archivePath = null;
+
+            if (string.IsNullOrEmpty(path))
+                return false;
+
+            // Explicit HAP/HSP archive URI, e.g.:
+            // "jar:file:///path/to/entry.hap!/resources/rawfile/Data/StreamingAssets"
+            var archiveMatch = Regex.Match(path, @"^jar:file://(.+)!/(?:resources/)?rawfile(?:/(.*))?$");
+            if (archiveMatch.Success)
+            {
+                archivePath = archiveMatch.Groups[1].Value;
+                rawfileSubDir = archiveMatch.Groups[2].Success ? archiveMatch.Groups[2].Value.Trim('/') : string.Empty;
+                return true;
+            }
+
+            // Tuanjie Engine OpenHarmony runtime URI, e.g.:
+            // "jar:file://rawfile/Data/StreamingAssets"
+            // "resource://rawfile/Data/StreamingAssets"
+            // "rawfile/Data/StreamingAssets"
+            var rawfileMatch = Regex.Match(path, @"^(?:jar:file://|resource://)?rawfile(?:/(.*))?$");
+            if (rawfileMatch.Success)
+            {
+                rawfileSubDir = rawfileMatch.Groups[1].Success ? rawfileMatch.Groups[1].Value.Trim('/') : string.Empty;
+                return true;
+            }
+
+            return false;
+        }
+
+        public static bool TryExtractOpenHarmonyModuleName(string persistentDataPath, out string moduleName)
+        {
+            moduleName = null;
+            if (string.IsNullOrEmpty(persistentDataPath))
+                return false;
+
+            var normalized = persistentDataPath.Replace('\\', '/');
+            var match = Regex.Match(normalized, @"^/data/storage/el[0-9]+/base/haps/([^/]+)(?:/|$)");
+            if (match.Success)
+            {
+                moduleName = match.Groups[1].Value;
+                return true;
+            }
+
+            return false;
+        }
     }
 }

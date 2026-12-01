@@ -15,6 +15,8 @@ using Better.StreamingAssets.ZipArchive;
 using BetterStreamingAssetsImp = BetterStreamingAssets.EditorImpl;
 #elif UNITY_ANDROID
 using BetterStreamingAssetsImp = BetterStreamingAssets.ApkImpl;
+#elif UNITY_OPENHARMONY
+using BetterStreamingAssetsImp = BetterStreamingAssets.OpenHarmonyImpl;
 #else
 using BetterStreamingAssetsImp = BetterStreamingAssets.LooseFilesImpl;
 #endif
@@ -65,14 +67,31 @@ public static partial class BetterStreamingAssets
 #if UNITY_EDITOR
     public static void InitializeWithExternalApk(string apkPath)
     {
-        BetterStreamingAssetsImp.ApkMode = true;
+        BetterStreamingAssetsImp.ArchiveMode = EditorArchiveMode.Apk;
         BetterStreamingAssetsImp.Initialize(apkPath, "jar:file://" + apkPath + "!/assets/");
+    }
+
+    public static void InitializeWithExternalHap(string hapPath)
+    {
+        BetterStreamingAssetsImp.ArchiveMode = EditorArchiveMode.Hap;
+        BetterStreamingAssetsImp.Initialize(hapPath, "jar:file://" + hapPath + "!/resources/rawfile/Data/StreamingAssets");
     }
 
     public static void InitializeWithExternalDirectories(string dataPath, string streamingAssetsPath)
     {
-        BetterStreamingAssetsImp.ApkMode = false;
+        BetterStreamingAssetsImp.ArchiveMode = EditorArchiveMode.LooseFiles;
         BetterStreamingAssetsImp.Initialize(dataPath, streamingAssetsPath);
+    }
+#endif
+
+#if UNITY_OPENHARMONY && !UNITY_EDITOR
+    /// <summary>
+    /// Initializes BetterStreamingAssets directly from an open HAP/HSP POSIX file descriptor
+    /// (for example obtained via OpenHarmony resourceManager.getRawFdSync).
+    /// </summary>
+    public static void InitializeWithOpenHarmonyRawFd(int fd, string rawfileSubDir = "Data/StreamingAssets")
+    {
+        OpenHarmonyImpl.InitializeWithArchiveFd(fd, rawfileSubDir, Application.streamingAssetsPath);
     }
 #endif
 
@@ -89,14 +108,32 @@ public static partial class BetterStreamingAssets
 
     public static AssetBundleCreateRequest LoadAssetBundleAsync(string path, uint crc = 0)
     {
+#if UNITY_OPENHARMONY && !UNITY_EDITOR
+        return OpenHarmonyImpl.LoadAssetBundleAsync(path, crc);
+#elif UNITY_EDITOR
+        if (EditorImpl.ArchiveMode == EditorArchiveMode.Hap)
+            return OpenHarmonyImpl.LoadAssetBundleAsync(path, crc);
         var info = GetInfoOrThrow(path);
         return AssetBundle.LoadFromFileAsync(info.readPath, crc, (ulong)info.offset);
+#else
+        var info = GetInfoOrThrow(path);
+        return AssetBundle.LoadFromFileAsync(info.readPath, crc, (ulong)info.offset);
+#endif
     }
 
     public static AssetBundle LoadAssetBundle(string path, uint crc = 0)
     {
+#if UNITY_OPENHARMONY && !UNITY_EDITOR
+        return OpenHarmonyImpl.LoadAssetBundle(path, crc);
+#elif UNITY_EDITOR
+        if (EditorImpl.ArchiveMode == EditorArchiveMode.Hap)
+            return OpenHarmonyImpl.LoadAssetBundle(path, crc);
         var info = GetInfoOrThrow(path);
         return AssetBundle.LoadFromFile(info.readPath, crc, (ulong)info.offset);
+#else
+        var info = GetInfoOrThrow(path);
+        return AssetBundle.LoadFromFile(info.readPath, crc, (ulong)info.offset);
+#endif
     }
 
     public static System.IO.Stream OpenRead(string path)
@@ -189,20 +226,44 @@ public static partial class BetterStreamingAssets
     static partial void AndroidIsCompressedFileStreamingAsset(string path, ref bool result);
 
 #if UNITY_EDITOR
+    internal enum EditorArchiveMode
+    {
+        LooseFiles,
+        Apk,
+        Hap,
+    }
+
     internal static class EditorImpl
     {
-        public static bool ApkMode = false;
+        public static EditorArchiveMode ArchiveMode = EditorArchiveMode.LooseFiles;
+
+        public static bool ApkMode
+        {
+            get { return ArchiveMode == EditorArchiveMode.Apk; }
+            set { ArchiveMode = value ? EditorArchiveMode.Apk : EditorArchiveMode.LooseFiles; }
+        }
 
         public static string s_root
         {
-            get { return ApkMode ? ApkImpl.s_root : LooseFilesImpl.s_root; }
+            get
+            {
+                if (ArchiveMode == EditorArchiveMode.Apk)
+                    return ApkImpl.s_root;
+                if (ArchiveMode == EditorArchiveMode.Hap)
+                    return OpenHarmonyImpl.s_root;
+                return LooseFilesImpl.s_root;
+            }
         }
 
         internal static void Initialize(string dataPath, string streamingAssetsPath)
         {
-            if ( ApkMode )
+            if (ArchiveMode == EditorArchiveMode.Apk)
             {
                 ApkImpl.Initialize(dataPath, streamingAssetsPath);
+            }
+            else if (ArchiveMode == EditorArchiveMode.Hap)
+            {
+                OpenHarmonyImpl.Initialize(dataPath, streamingAssetsPath);
             }
             else
             {
@@ -212,47 +273,52 @@ public static partial class BetterStreamingAssets
 
         internal static bool TryGetInfo(string path, out ReadInfo info)
         {
-            if ( ApkMode )
+            if (ArchiveMode == EditorArchiveMode.Apk)
                 return ApkImpl.TryGetInfo(path, out info);
-            else
-                return LooseFilesImpl.TryGetInfo(path, out info);
+            if (ArchiveMode == EditorArchiveMode.Hap)
+                return OpenHarmonyImpl.TryGetInfo(path, out info);
+            return LooseFilesImpl.TryGetInfo(path, out info);
         }
 
         internal static bool DirectoryExists(string path)
         {
-            if ( ApkMode )
+            if (ArchiveMode == EditorArchiveMode.Apk)
                 return ApkImpl.DirectoryExists(path);
-            else
-                return LooseFilesImpl.DirectoryExists(path);
+            if (ArchiveMode == EditorArchiveMode.Hap)
+                return OpenHarmonyImpl.DirectoryExists(path);
+            return LooseFilesImpl.DirectoryExists(path);
         }
 
         internal static Stream OpenRead(string path)
         {
-            if ( ApkMode )
+            if (ArchiveMode == EditorArchiveMode.Apk)
                 return ApkImpl.OpenRead(path);
-            else
-                return LooseFilesImpl.OpenRead(path);
+            if (ArchiveMode == EditorArchiveMode.Hap)
+                return OpenHarmonyImpl.OpenRead(path);
+            return LooseFilesImpl.OpenRead(path);
         }
 
         internal static byte[] ReadAllBytes(string path)
         {
-            if ( ApkMode )
+            if (ArchiveMode == EditorArchiveMode.Apk)
                 return ApkImpl.ReadAllBytes(path);
-            else
-                return LooseFilesImpl.ReadAllBytes(path);
+            if (ArchiveMode == EditorArchiveMode.Hap)
+                return OpenHarmonyImpl.ReadAllBytes(path);
+            return LooseFilesImpl.ReadAllBytes(path);
         }
 
         internal static string[] GetFiles(string path, string searchPattern, SearchOption searchOption)
         {
-            if ( ApkMode )
+            if (ArchiveMode == EditorArchiveMode.Apk)
                 return ApkImpl.GetFiles(path, searchPattern, searchOption);
-            else
-                return LooseFilesImpl.GetFiles(path, searchPattern, searchOption);
+            if (ArchiveMode == EditorArchiveMode.Hap)
+                return OpenHarmonyImpl.GetFiles(path, searchPattern, searchOption);
+            return LooseFilesImpl.GetFiles(path, searchPattern, searchOption);
         }
     }
 #endif
 
-#if UNITY_EDITOR || !UNITY_ANDROID
+#if UNITY_EDITOR || (!UNITY_ANDROID && !UNITY_OPENHARMONY)
     internal static class LooseFilesImpl
     {
         public static string s_root;

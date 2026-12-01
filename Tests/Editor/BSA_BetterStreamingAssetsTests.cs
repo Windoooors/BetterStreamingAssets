@@ -572,8 +572,16 @@ namespace Better.StreamingAssets
             return processedFiles;
         }
 
-        [DllImport("msvcrt.dll", CallingConvention = CallingConvention.Cdecl)]
-        private static extern int memcmp(byte[] b1, byte[] b2, long count);
+        private static int memcmp(byte[] b1, byte[] b2, long count)
+        {
+            for (long i = 0; i < count; ++i)
+            {
+                int diff = b1[i] - b2[i];
+                if (diff != 0)
+                    return diff;
+            }
+            return 0;
+        }
 
         private static bool StreamsEqual(Stream stream1, Stream stream2)
         {

@@ -1,6 +1,22 @@
 # Better Streaming Assets
 
-Better Streaming Assets is a plugin that lets you access Streaming Assets directly in an uniform and thread-safe way, with tiny overhead. Mostly beneficial for Android projects, where the alternatives are to use archaic and hugely inefficient WWW or embed data in Asset Bundles. API is based on Syste.IO.File and System.IO.Directory classes.
+Better Streaming Assets is a plugin that lets you access Streaming Assets directly in an uniform and thread-safe way, with tiny overhead. Beneficial for **Android** and **OpenHarmony (Tuanjie Engine / 团结引擎)** projects, where the alternatives are to use asynchronous `UnityWebRequest` or waste storage/startup time copying data to `Application.persistentDataPath`. API is based on `System.IO.File` and `System.IO.Directory` classes.
+
+# Note on OpenHarmony (团结引擎 / Tuanjie Engine)
+
+Full synchronous, thread-safe, zero-copy support is built in for **OpenHarmony / HarmonyOS NEXT** (`UNITY_OPENHARMONY`):
+
+* **Zero sandbox copy overhead**: No need to copy `resources/rawfile/Data/StreamingAssets` to `Application.persistentDataPath` on startup.
+* **Multi-tier automatic discovery**:
+  1. Unpacked sandbox bundle directories (`/data/storage/el1/bundle/<module>/resources/rawfile/Data/StreamingAssets` and `resfile`).
+  2. Installed `.hap` / `.hsp` archives inside the application bundle directory and `/proc/self/maps`.
+  3. Already-open `.hap` / `.hsp` file descriptors held in the current process by `ResourceManager` / BMS IPC, duplicated via `dup()` and read lock-free via stateless POSIX `pread()` (`Runtime/Plugins/OpenHarmony/BSA_OpenHarmonyPosix.c`).
+  4. Optional UI-thread ArkTS `ResourceManager` bridge (`Samples~/OpenHarmonyBridge/BSAOpenHarmonyBridge.ets`) if running in a custom container.
+  5. Fallback to `Application.persistentDataPath + "/StreamingAssets"` if pre-extracted.
+* **UTF-8 / Chinese file names & Deflate support**: Supports UTF-8 (including Chinese) paths in `StreamingAssets`, both `STORED` (default OpenHarmony `rawfile`) and `DEFLATED` ZIP entries (e.g. manually re-packed `.hap` files).
+* **AssetBundle loading**: `BetterStreamingAssets.LoadAssetBundle` / `LoadAssetBundleAsync` routes through Tuanjie Engine's native `jar:file://rawfile/Data/StreamingAssets/...` streaming mapper ( preserving exact HAP entry casing), with automatic fallback to offset/stream loading.
+* **Editor `.hap` testing**: Test built `.hap` packages directly in the Unity/Tuanjie Editor via `BetterStreamingAssets.InitializeWithExternalHap("path/to/entry.hap")`.
+* **DevEco Studio tip**: When manually replacing files under `tuanjieLib/src/main/resources/rawfile/Data/StreamingAssets` in DevEco Studio, run **Build -> Clean Project** before rebuilding so Hvigor refreshes the packed `rawfile` archive entries.
 
 # Note on Android & App Bundles
 

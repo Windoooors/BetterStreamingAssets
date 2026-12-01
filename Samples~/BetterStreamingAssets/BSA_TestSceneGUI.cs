@@ -21,6 +21,7 @@ namespace Better.StreamingAssets
     {
         public UnityEngine.UI.Text InProgressText;
         public string              EditorApkPath   = "BetterStreamingAssetsTest.apk";
+        public string              EditorHapPath   = "BetterStreamingAssetsTest.hap";
         public int                 RepetitionCount = 10;
         public bool                LogToFile       = false;
 
@@ -97,6 +98,18 @@ namespace Better.StreamingAssets
                         Initialize();
                     }
 
+                    using (new GUILayout.HorizontalScope())
+                    {
+                        GUILayout.Label("HAP path");
+                        EditorHapPath = GUILayout.TextField(EditorHapPath);
+                    }
+
+                    if (GUILayout.Button("Use HAP (OpenHarmony like)"))
+                    {
+                        BetterStreamingAssets.InitializeWithExternalHap(EditorHapPath);
+                        Initialize();
+                    }
+
                     if (GUILayout.Button("Use Assets/StreamingAssets directory (iOS/Standalone like)"))
                     {
                         BetterStreamingAssets.Initialize();
@@ -165,7 +178,7 @@ namespace Better.StreamingAssets
                     DoReadModeToggle(ReadMode.BSA);
                     DoReadModeToggle(ReadMode.WWW);
                     DoReadModeToggle(ReadMode.UnityWebRequest);
-#if !UNITY_ANDROID || UNITY_EDITOR
+#if (!UNITY_ANDROID && !UNITY_OPENHARMONY) || UNITY_EDITOR
                     DoReadModeToggle(ReadMode.Direct);
 #endif
                 }
@@ -220,6 +233,10 @@ namespace Better.StreamingAssets
                 if (BetterStreamingAssets.Root == EditorApkPath)
                 {
                     return EditorApkPath;
+                }
+                if (BetterStreamingAssets.Root == EditorHapPath)
+                {
+                    return EditorHapPath;
                 }
 #endif
                 return Application.streamingAssetsPath;
