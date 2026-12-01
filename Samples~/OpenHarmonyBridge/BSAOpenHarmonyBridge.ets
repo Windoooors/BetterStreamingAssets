@@ -6,9 +6,11 @@
 import { REGISTER_GLOBAL_CALL_OBJECT } from 'classesLib';
 import { common } from '@kit.AbilityKit';
 import { resourceManager } from '@kit.LocalizationKit';
+import { util } from '@kit.ArkTS';
 
 export class BSAOpenHarmonyBridge {
   private heldRawPath: string = '';
+  private base64Helper: util.Base64Helper = new util.Base64Helper();
 
   getBundleCodeDir(): string {
     try {
@@ -61,13 +63,13 @@ export class BSAOpenHarmonyBridge {
     return results;
   }
 
-  readFile(rawfileRelativePath: string): ArrayBuffer {
+  readFileBase64(rawfileRelativePath: string): string {
     const ctx = getContext(this) as common.UIAbilityContext;
     const data: Uint8Array = ctx.resourceManager.getRawFileContentSync(rawfileRelativePath);
-    if (data.byteOffset === 0 && data.byteLength === data.buffer.byteLength) {
-      return data.buffer as ArrayBuffer;
+    if (data.byteLength === 0) {
+      return '';
     }
-    return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
+    return this.base64Helper.encodeToStringSync(data);
   }
 
   private findFirstRawFile(mgr: resourceManager.ResourceManager, dir: string): string {

@@ -1145,12 +1145,12 @@ public static partial class BetterStreamingAssets
         private static byte[] ReadRawFileBridgeBytes(string rawfileRelativePath)
         {
 #if UNITY_OPENHARMONY && !UNITY_EDITOR
-            var arrayBuffer = OpenHarmonyJSClass.CallOnUIThread<OpenHarmonyJSArrayBuffer>(
+            string base64 = OpenHarmonyJSClass.CallOnUIThread<string>(
                 "BSAOpenHarmonyBridge",
-                "readFile",
+                "readFileBase64",
                 rawfileRelativePath);
-            if (arrayBuffer != null)
-                return arrayBuffer.GetData();
+            if (base64 != null)
+                return Convert.FromBase64String(base64);
 #endif
             throw new FileNotFoundException("Failed to read rawfile via bridge", rawfileRelativePath);
         }
